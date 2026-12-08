@@ -466,6 +466,17 @@ void RunoffSolver::execute(SimulationContext& ctx, double dt, double evap_rate_i
 
         double precip = precip_[ui];      // ft/sec (rainfall + snowmelt)
         double evapRate = evap_rate_[ui]; // ft/sec (global evap rate)
+        OPENSWMM_RUNOFF_PROFILE_COUNT(runoff_sources);
+        // An idle entry: an ordinary, fully impervious subcatchment with no
+        // rain, run-on or ponded water and no snowpack. Its three subarea
+        // calls produce zeros through the loss shortcut. Counted only: the
+        // roof sewershed round 3 (2026-12-07) trialed skipping them and
+        // measured no gain, because this path is already cheap.
+        if (!source_forcing && !boundary && !spatial_fractions && fp == 0.0 && precip == 0.0 &&
+            ctx.subcatches.runon_rate[ui] == 0.0 && soa_.depth_imperv0[ui] == 0.0 &&
+            soa_.depth_imperv1[ui] == 0.0 &&
+            (ctx.subcatches.snowpack[ui] < 0 || ctx.options.ignore_snow_melt))
+            OPENSWMM_RUNOFF_PROFILE_COUNT(runoff_idle_sources);
         double snow_open_imperv = 1, snow_open_perv = 1;
         const int snowpack = ctx.subcatches.snowpack[ui];
         if (!source_forcing && !ctx.options.ignore_snow_melt && snowpack >= 0 &&
